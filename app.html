@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OrthoCAD workbench</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Type the dimensions of a solid and get the front, top and left hand side views in first angle, on a sheet with the header block filled in.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f7f3e9'/%3E%3Cpath d='M3 11h10M3 11V5h10v6' fill='none' stroke='%231b1a17' stroke-width='1.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="index.html">OrthoCAD</a>
+  <span class="crumbs">Exercise 2, orthographic projections I</span>
+  <span class="spacer"></span>
+  <button class="btn" id="download">Download SVG</button>
+  <button class="btn btn-primary" id="print">Print or save PDF</button>
+</header>
+
+<div class="narrow">
+  <h1>This build is laid out for a laptop</h1>
+  <p>The sheet, the three views and the viewer are wide things. A phone version is a later build, not a smaller one.</p>
+</div>
+
+<main class="shell">
+  <aside class="rail">
+    <section class="group">
+      <h2 class="group-title">The solid, in millimetres</h2>
+      <div id="parts"></div>
+      <label class="field">
+        <span class="field-label">Drawing scale</span>
+        <select id="scale">
+          <option value="1">1:1</option>
+          <option value="1.5" selected>1.5:1</option>
+          <option value="2">2:1</option>
+          <option value="3">3:1</option>
+        </select>
+      </label>
+      <p class="rail-note" id="scale-note"></p>
+      <div class="rail-actions">
+        <button class="btn" id="reset">Reset to Exercise 2</button>
+      </div>
+      <div id="warnings"></div>
+    </section>
+    <section class="group">
+      <h2 class="group-title">Header block</h2>
+      <div id="header-fields"></div>
+    </section>
+  </aside>
+
+  <section class="stage">
+    <div id="sheet"></div>
+  </section>
+
+  <aside class="side">
+    <div class="iso-wrap">
+      <div class="iso-head">
+        <h2 class="group-title">The solid</h2>
+        <div class="seg">
+          <button data-mode="solid" aria-pressed="true">Solid</button>
+          <button data-mode="lines" aria-pressed="false">Lines</button>
+        </div>
+      </div>
+      <canvas id="iso"></canvas>
+      <p class="readout" id="extent"></p>
+    </div>
+    <div class="measure">
+      <h2 class="group-title">Measure</h2>
+      <p id="measure-status"></p>
+      <div class="measure-row">
+        <button class="btn" id="pin" disabled>Pin to sheet</button>
+        <button class="btn" id="clear">Clear</button>
+      </div>
+      <ul class="pinned" id="pinned"></ul>
+    </div>
+  </aside>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

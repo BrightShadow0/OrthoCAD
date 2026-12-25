@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OrthoCAD</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Front, top and left hand side views in first angle, from numbers you type.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23f7f3e9'/%3E%3Cpath d='M3 11h10M3 11V5h10v6' fill='none' stroke='%231b1a17' stroke-width='1.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="landing">
+  <div class="landing-text">
+    <div class="wordmark">OrthoCAD</div>
+    <div class="landing-copy">
+    <h1>Front, top and left hand side views<br>in first angle</h1>
+    <p>Type the numbers of a solid and the sheet draws itself: three views on an A3 page, with a measure tool that reads true lengths off the lines.</p>
+
+    <div class="drop" id="drop">
+      <span class="drop-title">Drop a drawing to read it</span>
+      <span class="drop-note" id="drop-note">Reading a drawing is the next build. This one takes numbers.</span>
+      <a class="btn btn-primary" href="app.html">Type the numbers</a>
+    </div>
+    </div>
+
+    <div class="landing-foot">Solids to views. Views to solids. Laptop only for now.</div>
+  </div>
+  <div class="landing-figure">
+    <div id="figure"></div>
+  </div>
+</div>
+
+<div class="narrow">
+  <h1>This build is laid out for a laptop</h1>
+  <p>The sheet, the three views and the viewer are wide things. A phone version is a later build, not a smaller one.</p>
+  <p><a class="btn" href="app.html">Open it anyway</a></p>
+</div>
+
+<script type="module" src="landing.js"></script>
+</body>
+</html>
