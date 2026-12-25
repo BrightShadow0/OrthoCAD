@@ -59,28 +59,34 @@ export function layoutSheet(model, scale = 1) {
 }
 
 // One dimension: two extension lines, a line between them, an arrow at each end
-// and the figure written on the line.
+// and the figure written on the line. It goes on the outside of the view, so it
+// never runs through the part.
 function dimensionSvg(a, b, value, opts = {}) {
   const horizontal = Math.abs(a[0] - b[0]) >= Math.abs(a[1] - b[1]);
   const over = opts.over ?? 2.5;
   const text = opts.text ?? fmt(value);
   const cls = opts.pending ? 'dim pending' : 'dim';
+  const vw = opts.viewW ?? 0, vh = opts.viewH ?? 0;
   const out = [];
 
   if (horizontal) {
     const dir = Math.sign(b[0] - a[0]) || 1;
-    const y = Math.max(a[1], b[1]) + DIM_OFFSET;
-    out.push(`<line class="dim-ext" x1="${mm(a[0])}" y1="${mm(a[1])}" x2="${mm(a[0])}" y2="${mm(y + over)}"/>`);
-    out.push(`<line class="dim-ext" x1="${mm(b[0])}" y1="${mm(b[1])}" x2="${mm(b[0])}" y2="${mm(y + over)}"/>`);
+    const below = vh ? (a[1] + b[1]) / 2 > vh / 2 : true;
+    const y = below ? Math.max(a[1], b[1]) + DIM_OFFSET : Math.min(a[1], b[1]) - DIM_OFFSET;
+    const reach = below ? y + over : y - over;
+    out.push(`<line class="dim-ext" x1="${mm(a[0])}" y1="${mm(a[1])}" x2="${mm(a[0])}" y2="${mm(reach)}"/>`);
+    out.push(`<line class="dim-ext" x1="${mm(b[0])}" y1="${mm(b[1])}" x2="${mm(b[0])}" y2="${mm(reach)}"/>`);
     out.push(`<line class="${cls}" x1="${mm(a[0])}" y1="${mm(y)}" x2="${mm(b[0])}" y2="${mm(y)}"/>`);
     out.push(arrow(a[0], y, dir > 0 ? 180 : 0));
     out.push(arrow(b[0], y, dir > 0 ? 0 : 180));
     out.push(label((a[0] + b[0]) / 2, y, text));
   } else {
     const dir = Math.sign(b[1] - a[1]) || 1;
-    const x = Math.max(a[0], b[0]) + DIM_OFFSET;
-    out.push(`<line class="dim-ext" x1="${mm(a[0])}" y1="${mm(a[1])}" x2="${mm(x + over)}" y2="${mm(a[1])}"/>`);
-    out.push(`<line class="dim-ext" x1="${mm(b[0])}" y1="${mm(b[1])}" x2="${mm(x + over)}" y2="${mm(b[1])}"/>`);
+    const right = vw ? (a[0] + b[0]) / 2 > vw / 2 : true;
+    const x = right ? Math.max(a[0], b[0]) + DIM_OFFSET : Math.min(a[0], b[0]) - DIM_OFFSET;
+    const reach = right ? x + over : x - over;
+    out.push(`<line class="dim-ext" x1="${mm(a[0])}" y1="${mm(a[1])}" x2="${mm(reach)}" y2="${mm(a[1])}"/>`);
+    out.push(`<line class="dim-ext" x1="${mm(b[0])}" y1="${mm(b[1])}" x2="${mm(reach)}" y2="${mm(b[1])}"/>`);
     out.push(`<line class="${cls}" x1="${mm(x)}" y1="${mm(a[1])}" x2="${mm(x)}" y2="${mm(b[1])}"/>`);
     out.push(arrow(x, a[1], dir > 0 ? 270 : 90));
     out.push(arrow(x, b[1], dir > 0 ? 90 : 270));
@@ -160,14 +166,16 @@ export function renderSheet(model, state) {
     const v = layout.byId[d.viewId];
     if (!v) continue;
     const a = [d.a[0] * k, d.a[1] * k], b = [d.b[0] * k, d.b[1] * k];
-    out.push(`<g transform="translate(${mm(v.x)} ${mm(v.y)})">${dimensionSvg(a, b, d.value)}</g>`);
+    const size = { viewW: v.w, viewH: v.h };
+    out.push(`<g transform="translate(${mm(v.x)} ${mm(v.y)})">${dimensionSvg(a, b, d.value, size)}</g>`);
   }
   if (state.pending) {
     const v = layout.byId[state.pending.viewId];
     if (v) {
       const a = [state.pending.a[0] * k, state.pending.a[1] * k];
       const b = [state.pending.b[0] * k, state.pending.b[1] * k];
-      out.push(`<g transform="translate(${mm(v.x)} ${mm(v.y)})">${dimensionSvg(a, b, state.pending.value, { pending: true })}</g>`);
+      const size = { pending: true, viewW: v.w, viewH: v.h };
+      out.push(`<g transform="translate(${mm(v.x)} ${mm(v.y)})">${dimensionSvg(a, b, state.pending.value, size)}</g>`);
     }
   }
 
