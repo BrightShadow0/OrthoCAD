@@ -62,6 +62,21 @@ function buildControls() {
 
   // Drawing scale. The measure tool reads the solid, so it stays true at any
   // scale; the sheet prints whichever scale is chosen.
+  // The sheet options panel is built here, so the page markup stays one plain
+  // list of numbers: one switch for the header block, then a switch and a value
+  // for every field inside it.
+  const rail = document.querySelector('.rail');
+  const section = document.createElement('section');
+  section.className = 'group';
+  section.innerHTML = `
+    <h2 class="group-title">Sheet options</h2>
+    <label class="opt-master">
+      <input type="checkbox" id="header-on">
+      <span>Header block</span>
+    </label>
+    <div id="header-fields"></div>`;
+  rail.appendChild(section);
+
   // Sheet options. The block is off until it is switched on, and each field is
   // off until it is switched on and given a value.
   const box = $('#header-fields');
