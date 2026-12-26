@@ -76,8 +76,8 @@ export function buildModel(input = {}) {
   fv.segs.push(seg(fvPoint(0, T), fvPoint(L, T), 'visible', [0, T, W - U], [L, T, W - U]));
   // The two ends of the notch, seen edge on at the front face.
   if (nd > 0 && p.notchWidth > 0) {
-    fv.segs.push(seg(fvPoint(nx1, 0), fvPoint(nx1, T), 'visible', [nx1, 0, 0], [nx1, T, 0]));
-    fv.segs.push(seg(fvPoint(nx2, 0), fvPoint(nx2, T), 'visible', [nx2, 0, 0], [nx2, T, 0]));
+    if (nx1 > 0) fv.segs.push(seg(fvPoint(nx1, 0), fvPoint(nx1, T), 'visible', [nx1, 0, 0], [nx1, T, 0]));
+    if (nx2 < L) fv.segs.push(seg(fvPoint(nx2, 0), fvPoint(nx2, T), 'visible', [nx2, 0, 0], [nx2, T, 0]));
   }
   if (r > 0) {
     fv.circles.push({ c: fvPoint(L / 2, holeY), r, kind: 'visible', p3: [L / 2, holeY, W - U], dia: p.holeDia });
@@ -92,7 +92,14 @@ export function buildModel(input = {}) {
   const tv = view('tv', 'TOP VIEW', L, W);
   const tvPoint = (x, z) => [x, W - z];
   tv.segs.push(seg(tvPoint(0, W), tvPoint(L, W), 'visible', [0, Ht, W], [L, Ht, W]));
-  tv.segs.push(seg(tvPoint(0, 0), tvPoint(L, 0), 'visible', [0, 0, 0], [L, 0, 0]));
+  // The front edge of the base stops at the notch and starts again after it:
+  // the notch is open to the front, so no line runs across its mouth.
+  if (nd > 0 && p.notchWidth > 0) {
+    if (nx1 > 0) tv.segs.push(seg(tvPoint(0, 0), tvPoint(nx1, 0), 'visible', [0, 0, 0], [nx1, 0, 0]));
+    if (nx2 < L) tv.segs.push(seg(tvPoint(nx2, 0), tvPoint(L, 0), 'visible', [nx2, 0, 0], [L, 0, 0]));
+  } else {
+    tv.segs.push(seg(tvPoint(0, 0), tvPoint(L, 0), 'visible', [0, 0, 0], [L, 0, 0]));
+  }
   tv.segs.push(seg(tvPoint(0, W), tvPoint(0, 0), 'visible', [0, Ht, W], [0, 0, 0]));
   tv.segs.push(seg(tvPoint(L, W), tvPoint(L, 0), 'visible', [L, Ht, W], [L, 0, 0]));
   // The front face of the upright, seen as a line across the base.
@@ -106,8 +113,8 @@ export function buildModel(input = {}) {
   if (nd > 0 && p.notchWidth > 0) {
     // The notch is open to the top, so its three inner edges are all visible.
     tv.segs.push(seg(tvPoint(nx1, nd), tvPoint(nx2, nd), 'visible', [nx1, T, nd], [nx2, T, nd]));
-    tv.segs.push(seg(tvPoint(nx1, nd), tvPoint(nx1, 0), 'visible', [nx1, T, nd], [nx1, T, 0]));
-    tv.segs.push(seg(tvPoint(nx2, nd), tvPoint(nx2, 0), 'visible', [nx2, T, nd], [nx2, T, 0]));
+    if (nx1 > 0) tv.segs.push(seg(tvPoint(nx1, nd), tvPoint(nx1, 0), 'visible', [nx1, T, nd], [nx1, T, 0]));
+    if (nx2 < L) tv.segs.push(seg(tvPoint(nx2, nd), tvPoint(nx2, 0), 'visible', [nx2, T, nd], [nx2, T, 0]));
   }
 
   // LEFT HAND SIDE VIEW: u = base width - z, v = height - y. First angle puts
@@ -126,7 +133,7 @@ export function buildModel(input = {}) {
     lhs.segs.push(seg(lv(W, holeY - r), lv(W - U, holeY - r), 'hidden', [0, holeY - r, W], [0, holeY - r, W - U]));
     lhs.centres.push([lv(W + 3, holeY), lv(W - U - 3, holeY)]);
   }
-  if (nd > 0 && p.notchWidth > 0) {
+  if (nd > 0 && nd < W && p.notchWidth > 0) {
     // The notch is in the middle of the base, so its wall is hidden from here.
     lhs.segs.push(seg(lv(nd, 0), lv(nd, T), 'hidden', [nx1, 0, nd], [nx1, T, nd]));
   }
