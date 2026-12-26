@@ -1,7 +1,7 @@
 // OrthoCAD workbench: numbers in, three views out, with a measure tool that
 // reads true lengths off the drawing and pins dimensions onto the sheet.
 
-import { buildModel, DEFAULTS, trueLength, nearestOnSeg, distanceToSeg, pointOnSeg } from './model.js';
+import { buildModel, DEFAULTS, trueLength, nearestOnSeg, distanceToSeg, pointOnSeg, solidEdges } from './model.js';
 import { renderSheet, fitScale, fmt } from './sheet.js';
 import * as THREE from './vendor-three.min.js';
 
@@ -21,27 +21,19 @@ const FIELDS = [
 ];
 
 const HEADER_FIELDS = [
-  ['name', 'Name'],
-  ['roll', 'Roll no'],
-  ['division', 'Division'],
-  ['experiment', 'Experiment no'],
-  ['title', 'Title'],
-  ['date', 'Date'],
+  { key: 'title', label: 'TITLE', panel: 'Title', value: 'FRONT, TOP AND LEFT HAND SIDE VIEWS IN FIRST ANGLE', on: false },
+  { key: 'name', label: 'NAME', panel: 'Name', value: '', on: false },
+  { key: 'roll', label: 'ROLL NO', panel: 'Roll no', value: '', on: false },
+  { key: 'division', label: 'DIVISION', panel: 'Division', value: '', on: false },
+  { key: 'experiment', label: 'EXPERIMENT NO', panel: 'Experiment no', value: '', on: false },
+  { key: 'subject', label: 'SUBJECT', panel: 'Subject', value: '', on: false },
+  { key: 'date', label: 'DATE', panel: 'Date', value: '', on: false },
 ];
 
 const state = {
   params: { ...DEFAULTS },
   scale: 1.5,
-  header: {
-    name: 'Sheldon Menezes',
-    roll: 'T164',
-    division: 'T',
-    date: today(),
-    experiment: '2',
-    subject: 'ENGINEERING DRAWING',
-    title: 'ORTHOGRAPHIC PROJECTIONS I',
-    scale: '1.5:1',
-  },
+  header: { on: false, fields: HEADER_FIELDS.map((f) => ({ ...f })) },
   pinned: [],
   pending: null,
   marks: [],
@@ -49,12 +41,6 @@ const state = {
   model: null,
   layout: null,
 };
-
-function today() {
-  const d = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()}`;
-}
 
 // ---------------------------------------------------------------- controls
 
@@ -75,24 +61,47 @@ function buildControls() {
   });
 
   // Drawing scale. The measure tool reads the solid, so it stays true at any
-  // scale; the header block prints whichever scale is chosen.
+  // scale; the sheet prints whichever scale is chosen.
+  // Sheet options. The block is off until it is switched on, and each field is
+  // off until it is switched on and given a value.
+  const box = $('#header-fields');
+  const master = $('#header-on');
+  box.innerHTML = state.header.fields.map((f) => `
+    <div class="opt" data-key="${f.key}">
+      <label class="opt-switch">
+        <input type="checkbox" data-on="${f.key}" ${f.on ? 'checked' : ''}>
+        <span>${f.panel}</span>
+      </label>
+      <input type="text" data-value="${f.key}" value="${f.value}" placeholder="not printed">
+    </div>`).join('');
+  master.checked = state.header.on;
+  const syncOff = () => box.toggleAttribute('data-off', !state.header.on);
+  syncOff();
+  master.addEventListener('change', () => {
+    state.header.on = master.checked;
+    syncOff();
+    paint();
+  });
+  box.addEventListener('change', (e) => {
+    const on = e.target.closest('[data-on]');
+    if (on) {
+      const f = state.header.fields.find((x) => x.key === on.dataset.on);
+      f.on = on.checked;
+      paint();
+    }
+  });
+  box.addEventListener('input', (e) => {
+    const val = e.target.closest('[data-value]');
+    if (!val) return;
+    const f = state.header.fields.find((x) => x.key === val.dataset.value);
+    f.value = val.value;
+    paint();
+  });
+
   const scaleSel = $('#scale');
   scaleSel.value = String(state.scale);
   scaleSel.addEventListener('change', () => {
     state.scale = Number(scaleSel.value);
-    paint();
-  });
-
-  const head = $('#header-fields');
-  head.innerHTML = HEADER_FIELDS.map(([key, label]) => `
-    <label class="field">
-      <span class="field-label">${label}</span>
-      <input type="text" data-head="${key}" value="${state.header[key]}">
-    </label>`).join('');
-  head.addEventListener('input', (e) => {
-    const el = e.target.closest('[data-head]');
-    if (!el) return;
-    state.header[el.dataset.head] = el.value;
     paint();
   });
 }
@@ -115,8 +124,8 @@ function rebuild() {
 
 function paint() {
   const fit = fitScale(state.model, state.scale);
-  const header = { ...state.header, scale: `${fit.k}:1` };
-  const { svg, layout } = renderSheet(state.model, { ...state, scale: fit.k, header });
+  const scaleText = `${fit.k}:1`;
+  const { svg, layout } = renderSheet(state.model, { ...state, scale: fit.k, scaleText });
   state.layout = layout;
   state.shownScale = fit.k;
   $('#sheet').innerHTML = svg;
@@ -400,9 +409,7 @@ function updateIso() {
   const baseShape = new THREE.Shape(m.solid.basePlan.map(([x, z]) => new THREE.Vector2(x, z)));
   const baseGeo = new THREE.ExtrudeGeometry(baseShape, { depth: m.T, bevelEnabled: false });
   baseGeo.rotateX(-Math.PI / 2);
-  const base = new THREE.Mesh(baseGeo, iso.material);
-  g.add(base);
-  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(baseGeo, 12), iso.edgeMat));
+  g.add(new THREE.Mesh(baseGeo, iso.material));
 
   const u = m.solid.upright;
   const upShape = new THREE.Shape([
@@ -418,9 +425,17 @@ function updateIso() {
   const up = new THREE.Mesh(upGeo, iso.material);
   up.position.z = -m.W;
   g.add(up);
-  const upEdges = new THREE.LineSegments(new THREE.EdgesGeometry(upGeo, 12), iso.edgeMat);
-  upEdges.position.z = -m.W;
-  g.add(upEdges);
+
+  // Only the solid's real edges: they come from the numbers, not from the two
+  // meshes' triangle boundaries, so a line never lands on a flat face where the
+  // base and the upright meet.
+  const pts = [];
+  for (const [a, b] of solidEdges(m)) {
+    pts.push(a[0], a[1], -a[2], b[0], b[1], -b[2]);
+  }
+  const edgeGeo = new THREE.BufferGeometry();
+  edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.add(new THREE.LineSegments(edgeGeo, iso.edgeMat));
 
   g.position.set(-m.L / 2, -m.Ht / 2, m.W / 2);
   iso.draw();

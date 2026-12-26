@@ -1,26 +1,21 @@
-// The sheet: an A3 landscape page, the three views in first angle, the header
-// block and any dimension that has been pinned to it. Everything here is drawn
-// in millimetres, so the numbers on the page are the numbers on the part.
+// The sheet: an A3 landscape page, the three views in first angle, the scale
+// and any dimension that has been pinned to it. Everything here is drawn in
+// millimetres, so the numbers on the page are the numbers on the part.
 
 export const SHEET = { w: 420, h: 297 };
 const FRAME = { x: 20, y: 10, w: 390, h: 277 };   // 20 mm on the binding edge
-const TB = { w: 180, h: 48 };                      // header block, bottom right
 const GAP_X = 32, GAP_Y = 30;                      // room for the view labels
 const DIM_OFFSET = 9;                              // dimension line, off the part
 
 const SCALES = [1, 1.5, 2, 2.5, 3];
 
-// The largest scale on the drawing set that still fits this sheet: the views
-// have to clear the header block, so a wide group needs more height than a
-// narrow one.
+// The largest scale on the drawing set that still fits this sheet.
 export function fitScale(model, wanted) {
   const order = SCALES.filter((k) => k <= wanted + 1e-9).sort((a, b) => b - a);
   for (const k of order) {
     const gW = (model.L + model.W) * k + GAP_X;
     const gH = (model.Ht + model.W) * k + GAP_Y;
-    const wide = FRAME.w - 20 - TB.w - 10;
-    const clearOfHeader = gW <= wide || gH <= FRAME.h - 20 - TB.h - 10;
-    if (gW <= FRAME.w - 20 && gH <= FRAME.h - 20 && clearOfHeader) return { k, clamped: k !== wanted };
+    if (gW <= FRAME.w - 20 && gH <= FRAME.h - 20) return { k, clamped: k !== wanted };
   }
   return { k: 1, clamped: wanted !== 1 };
 }
@@ -40,7 +35,7 @@ export function layoutSheet(model, scale = 1) {
     x: FRAME.x + 10,
     y: FRAME.y + 10,
     w: FRAME.w - 20,
-    h: FRAME.h - TB.h - 20,
+    h: FRAME.h - 24,
   };
   const ox = area.x + Math.max(0, (area.w - groupW) / 2);
   const oy = area.y + Math.max(0, (area.h - groupH) / 2);
@@ -52,7 +47,6 @@ export function layoutSheet(model, scale = 1) {
   return {
     k,
     frame: FRAME,
-    titleBlock: { x: FRAME.x + FRAME.w - TB.w, y: FRAME.y + FRAME.h - TB.h, w: TB.w, h: TB.h },
     views,
     byId: Object.fromEntries(views.map((v) => [v.id, v])),
   };
@@ -111,28 +105,36 @@ export function fmt(n) {
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
 
-// The header block: the same fields a lab sheet carries.
-function titleBlockSvg(tb, header) {
-  const rows = [
-    [['NAME', header.name, 120], ['ROLL NO', header.roll, 60]],
-    [['DIVISION', header.division, 60], ['DATE', header.date, 60], ['SCALE', header.scale, 60]],
-    [['EXPERIMENT NO', header.experiment, 60], ['SUBJECT', header.subject, 120]],
-    [['TITLE', header.title, 180]],
-  ];
-  const rowH = tb.h / rows.length;
-  const out = [`<rect class="tb-box" x="${mm(tb.x)}" y="${mm(tb.y)}" width="${mm(tb.w)}" height="${mm(tb.h)}"/>`];
-  rows.forEach((row, ri) => {
-    const y = tb.y + ri * rowH;
-    if (ri > 0) out.push(`<line class="tb-rule" x1="${mm(tb.x)}" y1="${mm(y)}" x2="${mm(tb.x + tb.w)}" y2="${mm(y)}"/>`);
-    let x = tb.x;
-    row.forEach(([name, value, w]) => {
-      if (x > tb.x) out.push(`<line class="tb-rule" x1="${mm(x)}" y1="${mm(y)}" x2="${mm(x)}" y2="${mm(y + rowH)}"/>`);
-      out.push(`<text class="tb-label" x="${mm(x + 3)}" y="${mm(y + 4.4)}">${esc(name)}</text>`);
-      out.push(`<text class="tb-value" x="${mm(x + 3)}" y="${mm(y + rowH - 2.6)}">${esc(value)}</text>`);
-      x += w;
-    });
+// The header block is optional and every field in it is optional too. Only the
+// fields switched on and carrying a value are drawn, so nothing leaves a gap.
+const HB = { w: 165, rowH: 9, labelW: 34 };
+
+function headerSvg(header) {
+  if (!header || !header.on) return '';
+  const rows = (header.fields || []).filter((f) => f.on && String(f.value ?? '').trim() !== '');
+  if (!rows.length) return '';
+  const x = FRAME.x + FRAME.w - HB.w - 3;
+  const bottom = FRAME.y + FRAME.h - 9;
+  const y0 = bottom - rows.length * HB.rowH;
+  const out = [`<rect class="hb-box" x="${mm(x)}" y="${mm(y0)}" width="${mm(HB.w)}" height="${mm(rows.length * HB.rowH)}"/>`];
+  rows.forEach((f, i) => {
+    const y = y0 + i * HB.rowH;
+    if (i > 0) out.push(`<line class="hb-rule" x1="${mm(x)}" y1="${mm(y)}" x2="${mm(x + HB.w)}" y2="${mm(y)}"/>`);
+    out.push(`<line class="hb-rule" x1="${mm(x + HB.labelW)}" y1="${mm(y)}" x2="${mm(x + HB.labelW)}" y2="${mm(y + HB.rowH)}"/>`);
+    out.push(`<text class="hb-label" x="${mm(x + 3)}" y="${mm(y + HB.rowH / 2 + 1.1)}">${esc(f.label)}</text>`);
+    const value = String(f.value);
+    // A long value is squeezed to the cell rather than cut off.
+    const room = HB.w - HB.labelW - 8;
+    const wide = value.length * 1.9 > room;
+    const fit = wide ? ` textLength="${mm(room)}" lengthAdjust="spacingAndGlyphs"` : '';
+    out.push(`<text class="hb-value" x="${mm(x + HB.labelW + 4)}" y="${mm(y + HB.rowH / 2 + 1.3)}"${fit}>${esc(value)}</text>`);
   });
   return out.join('');
+}
+
+// The scale is a property of the drawing, so it is on the sheet either way.
+function scaleSvg(scale) {
+  return `<text class="foot-scale" x="${mm(FRAME.x + FRAME.w - 3)}" y="${mm(FRAME.y + FRAME.h - 4)}" text-anchor="end">SCALE ${esc(scale)}</text>`;
 }
 
 // Everything the sheet needs to be drawn, as one SVG string.
@@ -198,8 +200,9 @@ export function renderSheet(model, state) {
     out.push(`<rect class="mark" x="${mm(v.x + m.at[0] * k - 1.1)}" y="${mm(v.y + m.at[1] * k - 1.1)}" width="2.2" height="2.2"/>`);
   }
 
-  out.push(titleBlockSvg(layout.titleBlock, state.header));
-  out.push(`<text class="stamp" x="${FRAME.x + 3}" y="${FRAME.y + FRAME.h - 3}">orthocad</text>`);
+  out.push(headerSvg(state.header));
+  out.push(scaleSvg(state.scaleText || `${k}:1`));
+  out.push(`<text class="stamp" x="${FRAME.x + 3}" y="${FRAME.y + FRAME.h - 4}">orthocad</text>`);
 
   const style = `
     .paper{fill:#f7f3e9}
@@ -208,10 +211,11 @@ export function renderSheet(model, state) {
     .hidden{stroke:#1b1a17;stroke-width:.35;stroke-dasharray:3 1.6;fill:none}
     .centre{stroke:#1b1a17;stroke-width:.25;stroke-dasharray:7 1.4 1.4 1.4;fill:none}
     .view-label{font:500 3.2px "Helvetica Neue",Arial,sans-serif;fill:#23211c;letter-spacing:.35px}
-    .tb-box{fill:none;stroke:#23211c;stroke-width:.55}
-    .tb-rule{stroke:#23211c;stroke-width:.3}
-    .tb-label{font:400 2.2px "Helvetica Neue",Arial,sans-serif;fill:#6b655a;letter-spacing:.25px}
-    .tb-value{font:400 3.2px "Helvetica Neue",Arial,sans-serif;fill:#23211c}
+    .foot-scale{font:400 3.4px "SFMono-Regular",Menlo,Consolas,monospace;fill:#23211c}
+    .hb-box{fill:none;stroke:#23211c;stroke-width:.55}
+    .hb-rule{stroke:#23211c;stroke-width:.3}
+    .hb-label{font:400 2.4px "Helvetica Neue",Arial,sans-serif;fill:#6b655a;letter-spacing:.25px}
+    .hb-value{font:400 3.2px "Helvetica Neue",Arial,sans-serif;fill:#23211c}
     .dim{stroke:#8a3f28;stroke-width:.3;fill:none}
     .dim.pending{stroke-dasharray:2 1.2}
     .dim-ext{stroke:#8a3f28;stroke-width:.22;fill:none}

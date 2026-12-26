@@ -181,3 +181,65 @@ export function pointOnSeg(s, t) {
     s.p3[2] + (s.q3[2] - s.p3[2]) * t,
   ];
 }
+
+// The real edges of the solid, in the solid's own space (x, y up, z from the
+// front face of the base to the back). The base and the upright are one piece
+// here, so an edge is only listed where the surface actually turns: the
+// upright's bottom corners sit on the base's faces and are left out, and the
+// top edges the upright covers are cut back to where they can be seen.
+export function solidEdges(m) {
+  const { L, W, T, U, Ht, r, holeY } = m;
+  const zf = W - U;                 // the front face of the upright
+  const out = [];
+  const line = (a, b) => {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (d > 1e-6) out.push([a, b]);
+  };
+  const front = (z) => z <= zf + 1e-9;
+
+  // The base: a vertical corner at every corner of its outline, then the same
+  // outline along the bottom and along the top.
+  const plan = m.solid.basePlan;
+  for (let i = 0; i < plan.length; i++) {
+    const [x, z] = plan[i];
+    const [x2, z2] = plan[(i + 1) % plan.length];
+    line([x, 0, z], [x, T, z]);
+    line([x, 0, z], [x2, 0, z2]);
+    if (front(z) && front(z2)) {
+      line([x, T, z], [x2, T, z2]);
+    } else if (front(z) || front(z2)) {
+      const t = (zf - z) / (z2 - z);
+      const xm = x + (x2 - x) * t;
+      if (front(z)) line([x, T, z], [xm, T, zf]);
+      else line([xm, T, zf], [x2, T, z2]);
+    }
+  }
+
+  // The upright: the four corners it stands on, its top, and the line where its
+  // front face meets the top of the base.
+  line([0, T, zf], [L, T, zf]);
+  line([0, T, zf], [0, Ht, zf]);
+  line([L, T, zf], [L, Ht, zf]);
+  line([0, Ht, zf], [L, Ht, zf]);
+  line([0, Ht, W], [L, Ht, W]);
+  line([0, Ht, zf], [0, Ht, W]);
+  line([L, Ht, zf], [L, Ht, W]);
+  line([0, T, W], [0, Ht, W]);
+  line([L, T, W], [L, Ht, W]);
+
+  // The hole, at the front face of the upright and at the back.
+  if (r > 0) {
+    const steps = 64;
+    for (const z of [zf, W]) {
+      for (let i = 0; i < steps; i++) {
+        const a1 = (i / steps) * Math.PI * 2;
+        const a2 = ((i + 1) / steps) * Math.PI * 2;
+        line(
+          [L / 2 + r * Math.cos(a1), holeY + r * Math.sin(a1), z],
+          [L / 2 + r * Math.cos(a2), holeY + r * Math.sin(a2), z],
+        );
+      }
+    }
+  }
+  return out;
+}

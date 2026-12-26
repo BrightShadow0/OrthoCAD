@@ -166,21 +166,6 @@ a { color: inherit; }
   border-color: transparent;
 }
 
-.field input[type="text"] {
-  text-align: left;
-  width: 100%;
-}
-
-.field:has(input[type="text"]) {
-  grid-template-columns: 1fr;
-  gap: 4px;
-}
-
-.field:has(input[type="text"]) input {
-  grid-column: 1;
-  grid-row: 2;
-}
-
 .field select {
   grid-column: 2;
   grid-row: 1;
@@ -203,6 +188,86 @@ a { color: inherit; }
   display: flex;
   gap: 8px;
   margin-top: 24px;
+}
+
+.opt-master {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.opt-master input,
+.opt-switch input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+  transition: background-color 120ms, border-color 120ms;
+}
+
+.opt-master input:checked,
+.opt-switch input:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.opt-master input:checked::after,
+.opt-switch input:checked::after {
+  content: "";
+  width: 6px;
+  height: 3px;
+  border-left: 1.5px solid #171614;
+  border-bottom: 1.5px solid #171614;
+  transform: rotate(-45deg) translate(0.5px, -1px);
+}
+
+#header-fields { margin-top: 8px; }
+
+#header-fields[data-off] { opacity: 0.45; }
+
+.opt {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.opt-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.opt input[type="text"] {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.opt input[type="text"]::placeholder { color: var(--text-3); }
+
+.opt input[type="text"]:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
 }
 
 .rail-note {
