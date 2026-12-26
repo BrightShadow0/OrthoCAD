@@ -514,6 +514,24 @@ function setIsoMode(mode) {
 // the sheet, the export or the print, and nothing about it is stored.
 const question = { name: '', count: 0, page: 0, doc: null, url: '' };
 
+// While the file is being read and drawn, the column says so instead of sitting
+// blank. It clears the moment the page is drawn.
+function questionBusy(text) {
+  const box = $('#q-page');
+  box.innerHTML = `<p class="q-busy"><span class="q-dots" aria-hidden="true"><i></i><i></i><i></i></span>${text}</p>`;
+  $('#q-count').textContent = '';
+  $('#q-prev').disabled = true;
+  $('#q-next').disabled = true;
+}
+
+function questionFailed(text) {
+  const box = $('#q-page');
+  box.innerHTML = `<p class="q-fail">${text}</p>`;
+  $('#q-count').textContent = '';
+  $('#q-prev').disabled = true;
+  $('#q-next').disabled = true;
+}
+
 async function paintQuestion() {
   const box = $('#q-page');
   box.innerHTML = '';
@@ -569,6 +587,15 @@ async function openQuestion(file) {
     return;
   }
   closeQuestion();
+  // The column opens straight away and says what it is doing, so a big image, a
+  // long PDF or the first PDF of the session (which fetches the reader) is never
+  // a blank pause.
+  question.name = file.name;
+  $('#q-name').textContent = question.name;
+  $('#question-wrap').hidden = true;
+  $('#question').hidden = false;
+  questionBusy('Processing drawing');
+  state.lockedScale = state.shownScale || null;
   try {
     if (isPdf) {
       const pdf = await import('./vendor-pdf.min.mjs');
@@ -580,17 +607,11 @@ async function openQuestion(file) {
       question.count = 1;
     }
   } catch (err) {
-    $('#q-error').textContent = 'That file would not open.';
-    $('#q-error').hidden = false;
+    questionFailed('That drawing would not open. Drop another file to try again.');
+    $('#question-wrap').hidden = false;
     return;
   }
-  question.name = file.name;
   question.page = 0;
-  state.lockedScale = state.shownScale || null;
-  $('#q-name').textContent = question.name;
-  $('#q-error').hidden = true;
-  $('#question-wrap').hidden = true;
-  $('#question').hidden = false;
   await paintQuestion();
 }
 

@@ -209,7 +209,7 @@ export function renderSheet(model, state) {
     .frame{fill:none;stroke:#23211c;stroke-width:.7}
     .visible{stroke:#1b1a17;stroke-width:.55;stroke-linecap:round;fill:none}
     .hidden{stroke:#1b1a17;stroke-width:.35;stroke-dasharray:3 1.6;fill:none}
-    .centre{stroke:#1b1a17;stroke-width:.25;stroke-dasharray:7 1.4 1.4 1.4;fill:none}
+    .centre{stroke:#1b1a17;stroke-width:.4;stroke-dasharray:7 1.4 1.4 1.4;fill:none}
     .view-label{font:500 3.2px "Helvetica Neue",Arial,sans-serif;fill:#23211c;letter-spacing:.35px}
     .foot-scale{font:400 3.4px "SFMono-Regular",Menlo,Consolas,monospace;fill:#23211c}
     .hb-box{fill:none;stroke:#23211c;stroke-width:.55}
