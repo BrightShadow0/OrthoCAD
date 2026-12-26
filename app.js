@@ -139,6 +139,10 @@ function rebuild() {
 
 function paint() {
   const fit = fitScale(state.model, state.scale);
+  // The question takes width from the stage, so the sheet would otherwise pick
+  // a different scale when it opens and print at that scale. It keeps the scale
+  // it had.
+  if (state.lockedScale) fit.k = state.lockedScale;
   const scaleText = `${fit.k}:1`;
   const { svg, layout } = renderSheet(state.model, { ...state, scale: fit.k, scaleText });
   state.layout = layout;
@@ -340,9 +344,46 @@ function renderPinned() {
 
 const iso = { ready: false, mode: 'solid' };
 
-function initIso() {
+// The 3D view is the only part of the page that needs WebGL. When the browser
+// will not give one, the panel says so and everything else carries on: the
+// sheet, the measure tool, the export and the print do not depend on it.
+function isoUnavailable() {
+  iso.ready = false;
+  const wrap = document.querySelector('.iso-wrap');
   const canvas = $('#iso');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const note = document.createElement('p');
+  note.className = 'iso-down';
+  note.textContent = 'The 3D view needs WebGL, which this browser has turned off. The sheet and the measure tool still work.';
+  canvas.replaceWith(note);
+  wrap.querySelectorAll('[data-mode]').forEach((b) => { b.disabled = true; });
+  const extent = $('#extent');
+  if (extent) extent.textContent = '';
+}
+
+// Asking for a context first keeps three.js from logging its own error when
+// there is none to be had.
+function hasWebgl() {
+  try {
+    const probe = document.createElement('canvas');
+    return !!(probe.getContext('webgl2') || probe.getContext('webgl'));
+  } catch (err) {
+    return false;
+  }
+}
+
+function initIso() {
+  if (!hasWebgl()) {
+    isoUnavailable();
+    return;
+  }
+  const canvas = $('#iso');
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch (err) {
+    isoUnavailable();
+    return;
+  }
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 4000);
@@ -457,12 +498,151 @@ function updateIso() {
 }
 
 function setIsoMode(mode) {
+  if (!iso.ready) return;
   iso.mode = mode;
   iso.material.visible = mode === 'solid';
   document.querySelectorAll('[data-mode]').forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   });
   iso.draw();
+}
+
+// ---------------------------------------------------------------- the question
+
+// The question sits beside the sheet, so the numbers can be typed against the
+// paper they came from. It is only ever looked at: it never touches the model,
+// the sheet, the export or the print, and nothing about it is stored.
+const question = { name: '', count: 0, page: 0, doc: null, url: '' };
+
+async function paintQuestion() {
+  const box = $('#q-page');
+  box.innerHTML = '';
+  if (!question.count) return;
+  const width = Math.max(200, box.clientWidth - 20);
+  if (question.doc) {
+    const page = await question.doc.getPage(question.page + 1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(4, width / base.width) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    box.appendChild(canvas);
+  } else {
+    const img = document.createElement('img');
+    img.src = question.url;
+    img.alt = 'The question';
+    box.appendChild(img);
+  }
+  $('#q-count').textContent = question.count > 1 ? `${question.page + 1} of ${question.count}` : '';
+  $('#q-prev').disabled = question.page === 0;
+  $('#q-next').disabled = question.page >= question.count - 1;
+}
+
+function closeQuestion() {
+  if (question.url) URL.revokeObjectURL(question.url);
+  if (question.doc) question.doc.destroy();
+  question.name = '';
+  question.count = 0;
+  question.page = 0;
+  question.doc = null;
+  question.url = '';
+  $('#q-page').innerHTML = '';
+  $('#question').hidden = true;
+  $('#question').classList.remove('big');
+  $('#question-wrap').hidden = false;
+  $('#q-error').hidden = true;
+  if (state.lockedScale) {
+    state.lockedScale = null;
+    paint();
+  }
+}
+
+// An image is one page. A PDF is loaded with pdf.js, which is only fetched the
+// first time a PDF is opened, and every page of it can be paged through.
+async function openQuestion(file) {
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  const isImage = /^image\//.test(file.type);
+  if (!isPdf && !isImage) {
+    $('#q-error').textContent = 'That is not an image or a PDF.';
+    $('#q-error').hidden = false;
+    return;
+  }
+  closeQuestion();
+  try {
+    if (isPdf) {
+      const pdf = await import('./vendor-pdf.min.mjs');
+      pdf.GlobalWorkerOptions.workerSrc = './vendor-pdf.worker.min.mjs';
+      question.doc = await pdf.getDocument({ data: await file.arrayBuffer() }).promise;
+      question.count = question.doc.numPages;
+    } else {
+      question.url = URL.createObjectURL(file);
+      question.count = 1;
+    }
+  } catch (err) {
+    $('#q-error').textContent = 'That file would not open.';
+    $('#q-error').hidden = false;
+    return;
+  }
+  question.name = file.name;
+  question.page = 0;
+  state.lockedScale = state.shownScale || null;
+  $('#q-name').textContent = question.name;
+  $('#q-error').hidden = true;
+  $('#question-wrap').hidden = true;
+  $('#question').hidden = false;
+  await paintQuestion();
+}
+
+function wireQuestion() {
+  const drop = $('#q-drop');
+  const input = $('#q-file');
+  const take = (files) => { if (files && files[0]) openQuestion(files[0]); };
+
+  $('#q-pick').addEventListener('click', () => input.click());
+  input.addEventListener('change', () => take(input.files));
+
+  ['dragenter', 'dragover'].forEach((type) => drop.addEventListener(type, (e) => {
+    e.preventDefault();
+    drop.classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach((type) => drop.addEventListener(type, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    take(e.dataTransfer.files);
+  });
+
+  // Dropping anywhere over the sheet works too, which is what a hand reaches for.
+  const stage = document.querySelector('.stage');
+  ['dragenter', 'dragover'].forEach((type) => stage.addEventListener(type, (e) => e.preventDefault()));
+  stage.addEventListener('drop', (e) => {
+    e.preventDefault();
+    take(e.dataTransfer.files);
+  });
+
+  $('#q-close').addEventListener('click', closeQuestion);
+  $('#q-big').addEventListener('click', async () => {
+    $('#question').classList.toggle('big');
+    await paintQuestion();
+  });
+  $('#q-prev').addEventListener('click', async () => {
+    if (question.page > 0) { question.page -= 1; await paintQuestion(); }
+  });
+  $('#q-next').addEventListener('click', async () => {
+    if (question.page < question.count - 1) { question.page += 1; await paintQuestion(); }
+  });
+  window.addEventListener('keydown', (e) => {
+    if ($('#question').hidden) return;
+    if (e.key === 'ArrowLeft') $('#q-prev').click();
+    if (e.key === 'ArrowRight') $('#q-next').click();
+    if (e.key === 'Escape' && $('#question').classList.contains('big')) {
+      $('#question').classList.remove('big');
+      paintQuestion();
+    }
+  });
+  new ResizeObserver(() => {
+    if (!$('#question').hidden) paintQuestion();
+  }).observe($('#q-page'));
 }
 
 // ---------------------------------------------------------------- output
@@ -502,6 +682,7 @@ function start() {
 
   $('#pin').addEventListener('click', pin);
   $('#clear').addEventListener('click', clearPick);
+  wireQuestion();
   $('#print').addEventListener('click', printSheet);
   $('#download').addEventListener('click', downloadSvg);
   document.querySelectorAll('[data-mode]').forEach((b) => {

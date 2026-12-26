@@ -11,7 +11,7 @@
 <body>
 <header class="bar">
   <a class="mark" href="index.html">OrthoCAD</a>
-  <span class="crumbs">Exercise 2, orthographic projections I</span>
+  <span class="crumbs">Three views in first angle, A3</span>
   <span class="spacer"></span>
   <button class="btn" id="download">Download SVG</button>
   <button class="btn btn-primary" id="print">Print or save PDF</button>
@@ -38,18 +38,27 @@
       </label>
       <p class="rail-note" id="scale-note"></p>
       <div class="rail-actions">
-        <button class="btn" id="reset">Reset to Exercise 2</button>
+        <button class="btn" id="reset">Reset the numbers</button>
       </div>
       <div id="warnings"></div>
-    </section>
-    <section class="group">
-      <h2 class="group-title">Header block</h2>
-      <div id="header-fields"></div>
     </section>
   </aside>
 
   <section class="stage">
     <div id="sheet"></div>
+    <div class="question" id="question" hidden>
+      <div class="q-head">
+        <span class="q-name" id="q-name"></span>
+        <button class="q-icon" id="q-big" type="button" title="Show it large">Large</button>
+        <button class="q-icon" id="q-close" type="button" title="Close the question">Close</button>
+      </div>
+      <div class="q-page" id="q-page"></div>
+      <div class="q-foot">
+        <button class="q-icon" id="q-prev" type="button" title="Previous page">&lsaquo;</button>
+        <span class="q-count" id="q-count"></span>
+        <button class="q-icon" id="q-next" type="button" title="Next page">&rsaquo;</button>
+      </div>
+    </div>
   </section>
 
   <aside class="side">
@@ -63,6 +72,15 @@
       </div>
       <canvas id="iso"></canvas>
       <p class="readout" id="extent"></p>
+    </div>
+    <div class="question-wrap" id="question-wrap">
+      <h2 class="group-title">The question</h2>
+      <div class="q-drop" id="q-drop">
+        <input type="file" id="q-file" accept="image/*,application/pdf">
+        <p>Drop the question here, or <button class="q-pick" id="q-pick" type="button">pick a file</button>.</p>
+        <p class="q-note">An image or a PDF. It sits beside the sheet and nothing else.</p>
+      </div>
+      <p class="q-error" id="q-error" hidden></p>
     </div>
     <div class="measure">
       <h2 class="group-title">Measure</h2>
