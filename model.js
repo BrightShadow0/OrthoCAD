@@ -100,8 +100,11 @@ export function buildModel(input = {}) {
   } else {
     tv.segs.push(seg(tvPoint(0, 0), tvPoint(L, 0), 'visible', [0, 0, 0], [L, 0, 0]));
   }
-  tv.segs.push(seg(tvPoint(0, W), tvPoint(0, 0), 'visible', [0, Ht, W], [0, 0, 0]));
-  tv.segs.push(seg(tvPoint(L, W), tvPoint(L, 0), 'visible', [L, Ht, W], [L, 0, 0]));
+  // The two sides of the base, seen from above. They stand for the whole depth,
+  // so they carry the bottom edge of the base, which is that same line and is
+  // the one whose length reads true.
+  tv.segs.push(seg(tvPoint(0, W), tvPoint(0, 0), 'visible', [0, 0, W], [0, 0, 0]));
+  tv.segs.push(seg(tvPoint(L, W), tvPoint(L, 0), 'visible', [L, 0, W], [L, 0, 0]));
   // The front face of the upright, seen as a line across the base.
   tv.segs.push(seg(tvPoint(0, W - U), tvPoint(L, W - U), 'visible', [0, Ht, W - U], [L, Ht, W - U]));
   if (r > 0) {
