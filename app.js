@@ -87,8 +87,22 @@ function buildControls() {
         <input type="checkbox" data-on="${f.key}" ${f.on ? 'checked' : ''}>
         <span>${f.panel}</span>
       </label>
-      <input type="text" data-value="${f.key}" value="${f.value}" placeholder="not printed">
+      <textarea rows="1" data-value="${f.key}" placeholder="not printed" spellcheck="false"></textarea>
     </div>`).join('');
+  // The values are set here rather than in the markup, so a title with an
+  // ampersand or an angle bracket lands as text. Every field grows to fit what
+  // is in it: the title is longer than the rail is wide, and a clipped word
+  // reads as a broken field rather than a truncated one.
+  const growField = (el) => {
+    el.style.height = 'auto';
+    const border = el.offsetHeight - el.clientHeight;
+    el.style.height = `${Math.max(24, el.scrollHeight + border)}px`;
+  };
+  box.querySelectorAll('[data-value]').forEach((el) => {
+    const f = state.header.fields.find((x) => x.key === el.dataset.value);
+    el.value = f.value;
+    growField(el);
+  });
   master.checked = state.header.on;
   const syncOff = () => box.toggleAttribute('data-off', !state.header.on);
   syncOff();
@@ -110,6 +124,7 @@ function buildControls() {
     if (!val) return;
     const f = state.header.fields.find((x) => x.key === val.dataset.value);
     f.value = val.value;
+    growField(val);
     paint();
   });
 
@@ -611,8 +626,30 @@ async function openQuestion(file) {
     $('#question-wrap').hidden = false;
     return;
   }
-  question.page = 0;
+  question.page = isPdf ? await firstPageWithInk() : 0;
   await paintQuestion();
+}
+
+// A manual's first page is often a title page with a line or two on it, so the
+// biggest panel on screen opens on nothing. Look at page one at a thumbnail
+// size: if there is almost nothing on it and the file has more pages, open on
+// page two. The pager is untouched, so he can turn back.
+async function firstPageWithInk() {
+  if (question.count < 2) return 0;
+  const page = await question.doc.getPage(1);
+  const base = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(0.35, 180 / base.width) });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(viewport.width));
+  canvas.height = Math.max(1, Math.round(viewport.height));
+  const ctx = canvas.getContext('2d');
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  let ink = 0;
+  for (let k = 0; k < data.length; k += 4) {
+    if (data[k] < 200 || data[k + 1] < 200 || data[k + 2] < 200) ink += 1;
+  }
+  return ink / (canvas.width * canvas.height) < 0.025 ? 1 : 0;
 }
 
 function wireQuestion() {
