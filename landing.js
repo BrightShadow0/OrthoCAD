@@ -1,13 +1,7 @@
-// The landing page: a drawing surface, and a loupe that follows the pointer
-// across it. Hairline draws the figure; the drop zone takes a file and says
-// plainly that reading one is not built yet.
+// The landing page: the figure turns and comes apart into the three views, and
+// the drop zone takes a file and says plainly that reading one is not built yet.
 
-import { loupe } from './vendor-hairline.js';
-
-const figure = document.getElementById('figure');
-if (figure) {
-  loupe(figure, { intensity: 0.6, theme: 'dark', play: true });
-}
+import './hero.js';
 
 const drop = document.getElementById('drop');
 const note = document.getElementById('drop-note');
